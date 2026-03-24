@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LeadHunter AI — Multi-Agent Sales System</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#09090b; --bg2:#0f0f12; --bg3:#141418;
+  --surface:#18181d; --surface2:#1e1e25;
+  --border:#27272f; --border2:#32323d;
+  --ink:#fafafa; --ink2:#a1a1aa; --muted:#52525b;
+  --amber:#f59e0b; --amber2:#fbbf24; --amber3:#fcd34d;
+  --amber-s:rgba(245,158,11,0.12); --amber-s2:rgba(245,158,11,0.06);
+  --amber-g:linear-gradient(135deg,#f59e0b,#f97316);
+  --green:#22c55e; --green-s:rgba(34,197,94,0.12);
+  --red:#ef4444; --red-s:rgba(239,68,68,0.12);
+  --blue:#3b82f6; --blue-s:rgba(59,130,246,0.12);
+  --purple:#a855f7; --purple-s:rgba(168,85,247,0.12);
+  --cyan:#06b6d4; --cyan-s:rgba(6,182,212,0.12);
+  --orange:#f97316; --orange-s:rgba(249,115,22,0.12);
+  --sidebar-w:230px;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);font-family:'Geist',sans-serif;color:var(--ink);}
+
+/* ══ LAYOUT ══ */
+.app{display:flex;height:100vh;}
+
+/* noise overlay */
+.app::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");opacity:1;pointer-events:none;z-index:0;}
+
+/* ══ SIDEBAR ══ */
+.sidebar{width:var(--sidebar-w);flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:10;position:relative;}
+
+.sidebar-logo{padding:20px 16px 16px;border-bottom:1px solid var(--border);}
+.logo-lockup{display:flex;align-items:center;gap:10px;}
+.logo-mark{width:36px;height:36px;background:var(--amber-g);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 20px rgba(245,158,11,0.35);flex-shrink:0;}
+.logo-text{font-family:'Instrument Serif',serif;font-size:20px;line-height:1;}
+.logo-text span{color:var(--amber);}
+.logo-sub{font-size:9px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-top:2px;}
+
+.sidebar-section{padding:16px 14px 6px;font-size:9px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);}
+
+.nav-wrap{flex:1;overflow-y:auto;padding:6px 8px;}
+.nav-wrap::-webkit-scrollbar{display:none;}
+
+.nb{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;cursor:pointer;transition:all .15s;margin-bottom:1px;position:relative;}
+.nb:hover{background:var(--surface);}
+.nb.active{background:var(--amber-s2);border:1px solid rgba(245,158,11,.18);}
+.nb.active .nb-lbl{color:var(--amber);font-weight:700;}
+.nb.active .nb-ico{filter:drop-shadow(0 0 5px var(--amber));}
+.nb-ico{font-size:16px;flex-shrink:0;width:20px;text-align:center;}
+.nb-lbl{font-size:13px;font-weight:500;color:var(--ink2);transition:color .15s;flex:1;}
+.nb-badge{background:var(--amber);color:black;font-size:9px;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.nb-badge.red{background:var(--red);color:white;}
+
+.sidebar-divider{height:1px;background:var(--border);margin:6px 12px;}
+
+.sidebar-footer{padding:10px 10px 12px;border-top:1px solid var(--border);}
+.user-card{display:flex;align-items:center;gap:9px;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:9px;cursor:pointer;transition:all .15s;}
+.user-card:hover{border-color:var(--amber);}
+.user-ava{width:32px;height:32px;border-radius:50%;background:var(--amber-g);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:black;flex-shrink:0;}
+.user-name{font-size:12px;font-weight:700;}
+.user-plan{font-size:10px;color:var(--muted);}
+
+/* ══ MAIN ══ */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;position:relative;z-index:1;}
+
+/* ══ TOPBAR ══ */
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;height:58px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.tb-left{display:flex;align-items:center;gap:14px;}
+.tb-page-title{font-family:'Instrument Serif',serif;font-size:18px;}
+.tb-right{display:flex;align-items:center;gap:10px;}
+.live-pill{display:flex;align-items:center;gap:5px;background:var(--green-s);color:var(--green);font-size:10px;font-weight:700;padding:5px 12px;border-radius:20px;border:1px solid rgba(34,197,94,.2);}
+.live-dot{width:6px;height:6px;background:var(--green);border-radius:50%;animation:pulse 1.4s ease infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.tb-clock{font-family:'Geist Mono',monospace;font-size:12px;color:var(--ink2);background:var(--surface);border:1px solid var(--border);padding:6px 12px;border-radius:8px;}
+.tb-icon-btn{width:34px;height:34px;background:var(--surface);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;transition:all .15s;position:relative;}
+.tb-icon-btn:hover{border-color:var(--amber);}
+.tb-dot{position:absolute;top:4px;right:4px;width:7px;height:7px;background:var(--red);border-radius:50%;}
+.demo-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;background:var(--amber-g);border:none;border-radius:8px;font-family:'Geist',sans-serif;font-size:12px;font-weight:700;color:black;cursor:pointer;transition:all .15s;box-shadow:0 0 16px rgba(245,158,11,.3);}
+.demo-btn:hover{transform:translateY(-1px);box-shadow:0 4px 22px rgba(245,158,11,.45);}
+
+/* ══ TICKER ══ */
+.ticker{background:var(--bg);border-bottom:1px solid var(--border);height:28px;display:flex;align-items:center;overflow:hidden;flex-shrink:0;}
+.tick-lbl{padding:0 14px;font-size:8px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--amber);white-space:nowrap;border-right:1px solid var(--border);height:100%;display:flex;align-items:center;}
+.tick-scroll{flex:1;overflow:hidden;}
+.tick-track{display:flex;animation:ticker 35s linear infinite;white-space:nowrap;}
+.tick-item{display:inline-flex;align-items:center;gap:5px;padding:0 20px;font-size:10px;color:var(--ink2);}
+.tick-dot{width:4px;height:4px;border-radius:50%;}
+@keyframes ticker{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+/* ══ CONTENT ══ */
+.content{flex:1;overflow:hidden;position:relative;}
+.page{position:absolute;inset:0;overflow-y:auto;display:none;}
+.page.active{display:block;}
+.page-inner{padding:24px;display:flex;flex-direction:column;gap:16px;}
+
+/* ══ PAGE HEADER ══ */
+.page-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px;}
+.ph-title{font-family:'Instrument Serif',serif;font-size:22px;font-weight:400;}
+.ph-sub{font-size:12px;color:var(--muted);margin-top:3px;}
+
+/* ══ CARDS ══ */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.card-hdr{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px;color:var(--ink);}
+.badge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;}
+
+/* ══ STAT GRID ══ */
+.stat-grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.3);}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.sc-amber::before{background:linear-gradient(90deg,#f59e0b,#f97316);}
+.sc-green::before{background:linear-gradient(90deg,#22c55e,#16a34a);}
+.sc-blue::before{background:linear-gradient(90deg,#3b82f6,#6366f1);}
+.sc-purple::before{background:linear-gradient(90deg,#a855f7,#ec4899);}
+.stat-icon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:12px;}
+.stat-val{font-family:'Instrument Serif',serif;font-size:32px;line-height:1;margin-bottom:4px;transition:color .3s,transform .3s;}
+.stat-lbl{font-size:11px;color:var(--muted);}
+.stat-delta{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;margin-top:8px;}
+.delta-up{background:var(--green-s);color:var(--green);}
+.delta-dn{background:var(--red-s);color:var(--red);}
+.sparkline{display:flex;align-items:flex-end;gap:2px;height:20px;margin-top:8px;}
+.spark{width:5px;border-radius:2px;transition:height .5s ease;}
+
+/* ══ PIPELINE ══ */
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.pipe-col{padding:16px;border-right:1px solid var(--border);}
+.pipe-col:last-child{border-right:none;}
+.pipe-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.pipe-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);}
+.pipe-count{font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;}
+.pipe-bar{height:3px;border-radius:2px;margin-bottom:14px;}
+.lead-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer;transition:all .15s;}
+.lead-card:hover{border-color:var(--amber);transform:translateY(-1px);}
+.lead-name{font-size:12px;font-weight:700;margin-bottom:3px;}
+.lead-detail{font-size:10px;color:var(--muted);}
+.lead-footer{display:flex;align-items:center;justify-content:space-between;margin-top:7px;}
+.lead-time{font-family:'Geist Mono',monospace;font-size:9px;color:var(--muted);}
+.lead-score{font-size:9px;font-weight:700;padding:1px 6px;border-radius:10px;}
+.score-h{background:var(--red-s);color:var(--red);}
+.score-w{background:var(--amber-s);color:var(--amber);}
+.score-c{background:var(--blue-s);color:var(--blue);}
+
+/* ══ AGENT GRID ══ */
+.agent-grid-wrap{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;}
+.agent-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;cursor:pointer;transition:all .2s;}
+.agent-card:hover,.agent-card.expanded{border-color:var(--amber);background:var(--amber-s2);}
+.ac-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.ac-icon{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.ac-name{font-size:13px;font-weight:700;}
+.ac-role{font-size:10px;color:var(--muted);margin-top:1px;}
+.ac-stats{display:flex;gap:8px;margin-bottom:10px;}
+.ac-stat{flex:1;text-align:center;padding:7px 4px;background:var(--surface);border-radius:7px;border:1px solid var(--border);}
+.ac-stat-val{font-family:'Geist Mono',monospace;font-size:13px;font-weight:600;}
+.ac-stat-lbl{font-size:9px;color:var(--muted);margin-top:1px;}
+.ac-prog-wrap{display:flex;align-items:center;gap:8px;}
+.ac-prog-bg{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+.ac-prog-fill{height:100%;background:var(--amber-g);border-radius:2px;transition:width .8s ease;}
+.ac-prog-pct{font-family:'Geist Mono',monospace;font-size:10px;color:var(--muted);}
+.s-pill{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;}
+.sp-on{background:var(--green-s);color:var(--green);}
+.sp-busy{background:var(--amber-s);color:var(--amber);}
+.sp-idle{background:var(--surface2);color:var(--muted);}
+.sdot{width:4px;height:4px;border-radius:50%;background:currentColor;}
+.ac-action{margin-top:10px;padding:8px;background:var(--amber-s);color:var(--amber);border:1px solid rgba(245,158,11,.2);border-radius:7px;font-size:11.5px;font-weight:700;text-align:center;cursor:pointer;transition:all .15s;}
+.ac-action:hover{background:var(--amber);color:black;}
+
+/* ══ FLOW DIAGRAM PAGE ══ */
+.flow-wrap{padding:24px;height:100%;display:flex;flex-direction:column;}
+.flow-container{flex:1;position:relative;overflow:auto;}
+.flow-svg{width:100%;min-height:500px;}
+
+/* ══ CHAT PAGE ══ */
+#page-chat{display:none;flex-direction:row;}
+#page-chat.active{display:flex;}
+.chat-sidebar{width:240px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--bg2);}
+.chat-sidebar-hdr{padding:16px;border-bottom:1px solid var(--border);}
+.chat-sidebar-title{font-size:13px;font-weight:700;margin-bottom:12px;}
+.lead-picker{display:flex;flex-direction:column;gap:5px;}
+.lead-pick-item{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);cursor:pointer;transition:all .15s;}
+.lead-pick-item:hover,.lead-pick-item.sel{border-color:var(--amber);background:var(--amber-s2);}
+.lpi-ava{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:black;flex-shrink:0;}
+.lpi-name{font-size:12px;font-weight:700;}
+.lpi-status{font-size:10px;color:var(--muted);}
+.chat-sidebar-agent{padding:14px 16px;border-top:1px solid var(--border);}
+.csa-title{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+.csa-item{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);}
+.csa-item:last-child{border-bottom:none;}
+.csa-lbl{font-size:11px;color:var(--ink2);}
+.csa-val{font-family:'Geist Mono',monospace;font-size:11px;font-weight:600;color:var(--amber);}
+.chat-main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+.chat-topbar{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg2);}
+.chat-msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px;}
+.chat-msgs::-webkit-scrollbar{width:3px;}
+.chat-msgs::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.msg{display:flex;gap:8px;animation:msgIn .3s ease both;}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.out{flex-direction:row-reverse;}
+.msg-ava{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;margin-top:2px;}
+.msg-body{max-width:62%;}
+.msg-who{font-size:10px;font-weight:600;color:var(--muted);margin-bottom:3px;}
+.out .msg-who{text-align:right;}
+.msg-bub{padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.6;}
+.msg.inc .msg-bub{background:var(--surface2);border:1px solid var(--border);border-top-left-radius:3px;}
+.msg.out .msg-bub{background:var(--amber-g);color:black;border-top-right-radius:3px;font-weight:500;}
+.msg-t{font-family:'Geist Mono',monospace;font-size:9px;color:var(--muted);margin-top:3px;}
+.out .msg-t{text-align:right;}
+.typing-bub{background:var(--surface2);border:1px solid var(--border);border-radius:12px;border-top-left-radius:3px;padding:10px 14px;}
+.tdots{display:flex;gap:4px;align-items:center;}
+.tdot{width:5px;height:5px;background:var(--muted);border-radius:50%;animation:bounce 1.2s ease infinite;}
+.tdot:nth-child(2){animation-delay:.2s;} .tdot:nth-child(3){animation-delay:.4s;}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+.chat-bar{padding:14px 18px;border-top:1px solid var(--border);display:flex;gap:10px;background:var(--surface);flex-shrink:0;}
+.chat-inp{flex:1;padding:10px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;font-family:'Geist',sans-serif;font-size:13px;color:var(--ink);outline:none;transition:border-color .15s;}
+.chat-inp::placeholder{color:var(--muted);}
+.chat-inp:focus{border-color:var(--amber);}
+.send-btn{padding:10px 18px;background:var(--amber-g);border:none;border-radius:9px;font-family:'Geist',sans-serif;font-size:13px;font-weight:700;color:black;cursor:pointer;transition:all .15s;}
+.send-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(245,158,11,.4);}
+.ai-badge{display:inline-flex;align-items:center;gap:4px;background:var(--amber-s);border:1px solid rgba(245,158,11,.2);border-radius:5px;padding:2px 7px;font-size:9px;font-weight:700;color:var(--amber);}
+
+/* ══ ANALYTICS PAGE ══ */
+.analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.chart-wrap{display:flex;align-items:flex-end;gap:5px;height:120px;padding:0 4px;}
+.chart-col-a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;}
+.chart-col-a:hover .chart-bar{filter:brightness(1.2);}
+.chart-bar{width:100%;background:linear-gradient(180deg,#f59e0b,#f97316);border-radius:4px 4px 0 0;transition:height .8s cubic-bezier(.4,0,.2,1);opacity:.7;}
+.chart-bar.today{opacity:1;box-shadow:0 0 14px rgba(245,158,11,.4);}
+.chart-lbl{font-size:9px;color:var(--muted);}
+
+.funnel-wrap{padding:16px 18px;display:flex;flex-direction:column;gap:8px;}
+.funnel-row{display:flex;align-items:center;gap:12px;}
+.funnel-label{font-size:12px;color:var(--ink2);width:100px;flex-shrink:0;}
+.funnel-bar-bg{flex:1;height:24px;background:var(--surface2);border-radius:5px;overflow:hidden;position:relative;}
+.funnel-bar-fill{height:100%;border-radius:5px;display:flex;align-items:center;padding-left:10px;font-size:11px;font-weight:700;color:black;transition:width 1s ease;}
+.funnel-val{font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;width:50px;text-align:right;flex-shrink:0;}
+
+.source-list{padding:10px 12px;display:flex;flex-direction:column;gap:5px;}
+.source-row{display:flex;align-items:center;gap:10px;padding:9px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;}
+.source-icon{font-size:16px;flex-shrink:0;}
+.source-name{font-size:12px;font-weight:600;flex:1;}
+.source-bar{flex:2;height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+.source-fill{height:100%;border-radius:3px;transition:width 1s ease;}
+.source-num{font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;width:40px;text-align:right;}
+
+/* ══ SETTINGS PAGE ══ */
+.settings-layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:24px;}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;}
+.toggle-row:hover{background:var(--surface2);}
+.toggle-row:last-child{border-bottom:none;}
+.toggle-label{font-size:13px;color:var(--ink);font-weight:500;}
+.toggle-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+.toggle{width:44px;height:24px;background:var(--border);border-radius:12px;position:relative;transition:background .2s;flex-shrink:0;}
+.toggle.on{background:var(--amber);}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;background:white;border-radius:50%;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.3);}
+.toggle.on::after{transform:translateX(20px);}
+
+/* ══ NOTIF LIST ══ */
+.notif-list{padding:10px;display:flex;flex-direction:column;gap:5px;}
+.notif-item{display:flex;gap:10px;padding:11px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;cursor:pointer;transition:all .15s;animation:nIn .35s ease both;}
+.notif-item:hover{border-color:var(--amber);transform:translateX(2px);}
+.notif-item.new{border-color:rgba(245,158,11,.3);background:var(--amber-s2);}
+@keyframes nIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+.ni-ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.ni-title{font-size:12px;font-weight:700;margin-bottom:2px;}
+.ni-desc{font-size:11px;color:var(--muted);}
+.ni-time{font-family:'Geist Mono',monospace;font-size:9px;color:var(--muted);margin-top:2px;}
+.ni-x{font-size:11px;color:var(--muted);padding:4px;border-radius:4px;transition:all .15s;flex-shrink:0;}
+.ni-x:hover{background:var(--red-s);color:var(--red);}
+
+/* ══ DEMO PANEL ══ */
+.dp-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:900;display:none;}
+.dp-ov.open{display:block;}
+.demo-panel{position:fixed;right:0;top:0;bottom:0;width:290px;background:var(--bg2);border-left:1px solid var(--border);z-index:901;display:flex;flex-direction:column;}
+.dp-hdr{padding:18px 18px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.dp-title{font-family:'Instrument Serif',serif;font-size:17px;}
+.dp-x{width:28px;height:28px;background:var(--surface);border:1px solid var(--border);border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;transition:all .15s;}
+.dp-x:hover{border-color:var(--red);color:var(--red);}
+.dp-body{padding:16px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;}
+.dp-section{font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-top:4px;margin-bottom:2px;}
+.dp-btn{padding:12px 14px;border-radius:9px;border:none;font-family:'Geist',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .12s;width:100%;text-align:left;}
+.dp-btn:hover{transform:translateY(-1px);}
+.db-amber{background:var(--amber-g);color:black;}
+.db-green{background:linear-gradient(135deg,#22c55e,#16a34a);color:white;}
+.db-blue{background:linear-gradient(135deg,#3b82f6,#6366f1);color:white;}
+.db-red{background:linear-gradient(135deg,#ef4444,#dc2626);color:white;}
+.db-purple{background:linear-gradient(135deg,#a855f7,#7c3aed);color:white;}
+.db-surface{background:var(--surface2);color:var(--ink2);border:1px solid var(--border);}
+
+/* ══ MODAL ══ */
+.modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(6px);z-index:1100;display:none;align-items:center;justify-content:center;padding:20px;}
+.modal-ov.open{display:flex;}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:28px;width:100%;max-width:420px;animation:mIn .3s cubic-bezier(.4,0,.2,1);}
+@keyframes mIn{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-ico{font-size:36px;margin-bottom:10px;}
+.modal-title{font-family:'Instrument Serif',serif;font-size:19px;margin-bottom:7px;}
+.modal-body{font-size:13px;color:var(--ink2);line-height:1.7;margin-bottom:20px;}
+.modal-acts{display:flex;gap:10px;}
+.mb-p{flex:1;padding:12px;border-radius:9px;border:none;font-family:'Geist',sans-serif;font-size:13.5px;font-weight:700;cursor:pointer;background:var(--amber-g);color:black;transition:all .15s;}
+.mb-p:hover{transform:translateY(-1px);}
+.mb-s{flex:1;padding:12px;border-radius:9px;border:1px solid var(--border);font-family:'Geist',sans-serif;font-size:13.5px;font-weight:600;cursor:pointer;background:var(--surface2);color:var(--ink2);transition:all .15s;}
+
+/* ══ ARCHITECTURE PAGE ══ */
+.arch-wrap{padding:24px;}
+.arch-title{font-family:'Instrument Serif',serif;font-size:22px;margin-bottom:4px;}
+.arch-sub{font-size:12px;color:var(--muted);margin-bottom:20px;}
+.arch-flow{display:flex;flex-direction:column;gap:0;}
+.arch-row{display:flex;align-items:stretch;gap:0;position:relative;}
+.arch-node{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;flex:1;cursor:pointer;transition:all .2s;margin:6px;}
+.arch-node:hover{border-color:var(--amber);transform:translateY(-2px);}
+.arch-node-ico{font-size:22px;margin-bottom:8px;}
+.arch-node-name{font-size:12px;font-weight:700;margin-bottom:3px;}
+.arch-node-desc{font-size:10.5px;color:var(--muted);line-height:1.5;}
+.arch-node-badge{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;margin-top:7px;}
+.arch-arrow{display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--amber);padding:0 4px;flex-shrink:0;align-self:center;}
+.arch-section-label{font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);padding:8px 6px 2px;}
+.arch-divider{display:flex;align-items:center;gap:12px;margin:8px 6px;}
+.arch-divider-line{flex:1;height:1px;background:var(--border);}
+.arch-divider-text{font-size:10px;font-weight:700;color:var(--muted);background:var(--bg2);padding:2px 10px;border-radius:20px;border:1px solid var(--border);}
+
+/* ══ STACK CARD ══ */
+.stack-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.stack-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.stack-cat{font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.stack-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);}
+.stack-item:last-child{border-bottom:none;}
+.stack-ico{font-size:16px;width:22px;text-align:center;}
+.stack-name{font-size:12.5px;font-weight:600;}
+.stack-why{font-size:10.5px;color:var(--muted);}
+
+/* ══ TOAST ══ */
+.toast-wrap{position:fixed;top:18px;right:18px;display:flex;flex-direction:column;gap:7px;z-index:1200;pointer-events:none;min-width:270px;max-width:320px;}
+.toast{background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--amber);padding:12px 14px;border-radius:11px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,.5);animation:tIn .3s ease both;}
+@keyframes tIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.toast.out{animation:tOut .3s ease forwards;}
+@keyframes tOut{to{opacity:0;transform:translateX(10px)}}
+.t-ico{font-size:18px;flex-shrink:0;}
+.t-title{font-size:12.5px;font-weight:700;}
+.t-desc{font-size:11px;color:var(--ink2);}
+
+/* ══ SCROLLBAR ══ */
+.page::-webkit-scrollbar,.page-inner::-webkit-scrollbar{width:4px;}
+.page::-webkit-scrollbar-thumb,.page-inner::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-lockup">
+      <div class="logo-mark">🎯</div>
+      <div>
+        <div class="logo-text">Lead<span>Hunter</span></div>
+        <div class="logo-sub">Multi-Agent AI</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-wrap">
+    <div class="sidebar-section">Dashboard</div>
+    <div class="nb active" id="nav-dashboard" onclick="switchPage('dashboard')">
+      <div class="nb-ico">⬛</div><div class="nb-lbl">Overview</div>
+    </div>
+    <div class="nb" id="nav-pipeline" onclick="switchPage('pipeline')">
+      <div class="nb-ico">📋</div><div class="nb-lbl">Pipeline Leads</div>
+      <div class="nb-badge">142</div>
+    </div>
+    <div class="nb" id="nav-agents" onclick="switchPage('agents')">
+      <div class="nb-ico">🤖</div><div class="nb-lbl">Agen AI</div>
+      <div class="nb-badge" id="agent-badge" style="display:none">!</div>
+    </div>
+    <div class="nb" id="nav-chat" onclick="switchPage('chat')">
+      <div class="nb-ico">💬</div><div class="nb-lbl">Simulasi Chat</div>
+      <div class="nb-badge red" id="chat-badge">8</div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section">Insight</div>
+
+    <div class="nb" id="nav-analytics" onclick="switchPage('analytics')">
+      <div class="nb-ico">📊</div><div class="nb-lbl">Analytics</div>
+    </div>
+    <div class="nb" id="nav-arch" onclick="switchPage('arch')">
+      <div class="nb-ico">🗺️</div><div class="nb-lbl">Arsitektur Sistem</div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section">Sistem</div>
+
+    <div class="nb" id="nav-settings" onclick="switchPage('settings')">
+      <div class="nb-ico">⚙️</div><div class="nb-lbl">Pengaturan Agen</div>
+    </div>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-ava">RK</div>
+      <div>
+        <div class="user-name">Budi Santoso</div>
+        <div class="user-plan">Agen Properti · Pro</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ══ MAIN ══ -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="tb-left">
+      <div class="tb-page-title" id="page-title">Overview</div>
+      <div class="live-pill"><div class="live-dot"></div>8 Agen Aktif</div>
+    </div>
+    <div class="tb-right">
+      <div class="tb-clock" id="clock">--:--:--</div>
+      <div class="tb-icon-btn" onclick="openModal('roi-modal')">💰</div>
+      <div class="tb-icon-btn" onclick="switchPage('pipeline')"><span>🔔</span><div class="tb-dot" id="tb-dot"></div></div>
+      <button class="demo-btn" onclick="openDemoPanel()">🎛 Demo</button>
+    </div>
+  </header>
+
+  <!-- TICKER -->
+  <div class="ticker">
+    <div class="tick-lbl">⚡ Live</div>
+    <div class="tick-scroll"><div class="tick-track">
+      <span class="tick-item"><span class="tick-dot" style="background:var(--amber)"></span>Scout Agent temukan 3 leads baru dari Facebook Ads</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--green)"></span>Qualifier menilai Budi H. sebagai HOT — budget Rp 800jt</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--blue)"></span>Follow-up Agent kirim pesan D+3 ke 12 leads warm</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--purple)"></span>Closer Agent deteksi sinyal beli dari Sari W. — eskalasi</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--cyan)"></span>Scheduler atur jadwal viewing apartemen besok 10:00</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--orange)"></span>Nurture Agent kirim market report ke 28 cold leads</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--amber)"></span>Scout Agent temukan 3 leads baru dari Facebook Ads</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--green)"></span>Qualifier menilai Budi H. sebagai HOT — budget Rp 800jt</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--blue)"></span>Follow-up Agent kirim pesan D+3 ke 12 leads warm</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--purple)"></span>Closer Agent deteksi sinyal beli dari Sari W. — eskalasi</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--cyan)"></span>Scheduler atur jadwal viewing apartemen besok 10:00</span>
+      <span class="tick-item"><span class="tick-dot" style="background:var(--orange)"></span>Nurture Agent kirim market report ke 28 cold leads</span>
+    </div></div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ══ DASHBOARD ══ -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-inner">
+        <div class="page-hdr">
+          <div>
+            <div class="ph-title">Selamat pagi, Budi 👋</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px;">8 agen berjalan otomatis · 142 leads aktif di pipeline</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <div style="padding:8px 16px;background:var(--amber-s);border:1px solid rgba(245,158,11,.2);border-radius:8px;font-size:12px;font-weight:700;color:var(--amber);cursor:pointer;" onclick="openModal('roi-modal')">💡 Lihat ROI</div>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stat-grid-4">
+          <div class="stat-card sc-amber" onclick="openModal('stat-modal-leads')">
+            <div class="stat-icon" style="background:var(--amber-s)">🎯</div>
+            <div class="stat-val" id="stat-leads">142</div>
+            <div class="stat-lbl">Total Leads Aktif</div>
+            <div class="stat-delta delta-up">↑ 23% vs minggu lalu</div>
+            <div class="sparkline" id="sp-leads"></div>
+          </div>
+          <div class="stat-card sc-green" onclick="openModal('stat-modal-conv')">
+            <div class="stat-icon" style="background:var(--green-s)">🏆</div>
+            <div class="stat-val" id="stat-conv">38<span style="font-size:16px;color:var(--muted)">%</span></div>
+            <div class="stat-lbl">Conversion Rate</div>
+            <div class="stat-delta delta-up">↑ 12% vs industri</div>
+            <div class="sparkline" id="sp-conv"></div>
+          </div>
+          <div class="stat-card sc-blue" onclick="openModal('stat-modal-resp')">
+            <div class="stat-icon" style="background:var(--blue-s)">⚡</div>
+            <div class="stat-val" id="stat-resp">47<span style="font-size:16px;color:var(--muted)">s</span></div>
+            <div class="stat-lbl">Avg Respons Pertama</div>
+            <div class="stat-delta delta-up">↓ 94% lebih cepat</div>
+            <div class="sparkline" id="sp-resp"></div>
+          </div>
+          <div class="stat-card sc-purple" onclick="openModal('stat-modal-deal')">
+            <div class="stat-icon" style="background:var(--purple-s)">💰</div>
+            <div class="stat-val" id="stat-deal">3,2<span style="font-size:16px;color:var(--muted)">M</span></div>
+            <div class="stat-lbl">Pipeline Value</div>
+            <div class="stat-delta delta-up">↑ Rp 3.2 Miliar bulan ini</div>
+            <div class="sparkline" id="sp-deal"></div>
+          </div>
+        </div>
+
+        <!-- Notif + Chart -->
+        <div style="display:grid;grid-template-columns:1fr 340px;gap:16px;">
+          <!-- Mini Pipeline -->
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-title">📊 Status Pipeline Hari Ini</div>
+              <span style="font-size:11px;color:var(--amber);font-weight:700">142 leads aktif</span>
+            </div>
+            <div style="padding:16px 18px;display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="font-size:11px;color:var(--ink2);width:80px;">🔴 Hot Leads</div>
+                <div style="flex:1;height:28px;background:var(--surface2);border-radius:6px;overflow:hidden;">
+                  <div id="bar-hot" style="height:100%;background:linear-gradient(90deg,#ef4444,#f97316);width:0%;border-radius:6px;transition:width 1s ease;display:flex;align-items:center;padding-left:10px;font-size:11px;font-weight:700;color:white;"></div>
+                </div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;width:35px;" id="val-hot">28</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="font-size:11px;color:var(--ink2);width:80px;">🟡 Warm</div>
+                <div style="flex:1;height:28px;background:var(--surface2);border-radius:6px;overflow:hidden;">
+                  <div id="bar-warm" style="height:100%;background:linear-gradient(90deg,#f59e0b,#fbbf24);width:0%;border-radius:6px;transition:width 1s ease;display:flex;align-items:center;padding-left:10px;font-size:11px;font-weight:700;color:black;"></div>
+                </div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;width:35px;" id="val-warm">54</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="font-size:11px;color:var(--ink2);width:80px;">🔵 Cold</div>
+                <div style="flex:1;height:28px;background:var(--surface2);border-radius:6px;overflow:hidden;">
+                  <div id="bar-cold" style="height:100%;background:linear-gradient(90deg,#3b82f6,#6366f1);width:0%;border-radius:6px;transition:width 1s ease;display:flex;align-items:center;padding-left:10px;font-size:11px;font-weight:700;color:white;"></div>
+                </div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;width:35px;" id="val-cold">60</div>
+              </div>
+              <div style="height:1px;background:var(--border);margin:4px 0;"></div>
+              <div style="display:flex;justify-content:space-between;padding:10px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;cursor:pointer;" onclick="showToast('📞','Jadwal Hari Ini','3 viewing, 2 meeting, 1 closing — semua sudah di-set','var(--amber)')">
+                <div style="font-size:12px;color:var(--ink2);">📅 Jadwal Hari Ini</div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;color:var(--amber);">6 kegiatan</div>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:10px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;cursor:pointer;" onclick="showToast('🔄','Follow-up Terkirim','47 pesan follow-up dikirim otomatis pagi ini','var(--blue)')">
+                <div style="font-size:12px;color:var(--ink2);">📤 Follow-up Terkirim</div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;color:var(--blue);">47 pesan</div>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:10px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;cursor:pointer;" onclick="showToast('⏱','Jam Dihemat','Tanpa AI: ~14 jam/hari. Dengan LeadHunter: 0 jam manual','var(--green)')">
+                <div style="font-size:12px;color:var(--ink2);">⏱ Jam Dihemat Hari Ini</div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;color:var(--green)" id="hours-saved">14.2 jam</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Notifikasi -->
+          <div class="card" style="display:flex;flex-direction:column;max-height:380px;">
+            <div class="card-hdr" style="flex-shrink:0;">
+              <div class="card-title">🔔 Notifikasi</div>
+              <div class="badge" id="notif-badge" style="background:var(--amber-s);color:var(--amber);">4 Baru</div>
+            </div>
+            <div class="notif-list" id="notif-list" style="overflow-y:auto;flex:1;"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ PIPELINE ══ -->
+    <div class="page" id="page-pipeline">
+      <div class="page-inner">
+        <div class="page-hdr">
+          <div>
+            <div class="ph-title">Pipeline Leads</div>
+            <div class="ph-sub">Semua leads dikelola otomatis oleh agen · klik untuk detail</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="font-size:11px;color:var(--muted);">Total:</div>
+            <div style="font-family:'Geist Mono',monospace;font-size:14px;font-weight:700;color:var(--amber)">142 leads</div>
+          </div>
+        </div>
+        <div class="pipeline">
+          <!-- Baru Masuk -->
+          <div class="pipe-col">
+            <div class="pipe-header">
+              <div class="pipe-title">📥 Baru Masuk</div>
+              <div class="pipe-count" style="color:var(--blue)">24</div>
+            </div>
+            <div class="pipe-bar" style="background:linear-gradient(90deg,#3b82f6,#6366f1)"></div>
+            <div class="lead-card" onclick="showToast('🎯','Andi Pratama','Scout Agent baru saja capture dari Instagram Ads','var(--blue)')">
+              <div class="lead-name">Andi Pratama</div>
+              <div class="lead-detail">Budget: Rp 500–800jt · Cari: Hunian</div>
+              <div class="lead-footer"><span class="lead-time">5 mnt lalu</span><span class="lead-score score-c">Baru</span></div>
+            </div>
+            <div class="lead-card" onclick="showToast('🎯','Dewi Rahayu','Scout Agent baru saja capture dari Facebook Leads Ads','var(--blue)')">
+              <div class="lead-name">Dewi Rahayu</div>
+              <div class="lead-detail">Budget: Rp 300–500jt · Cari: KPR</div>
+              <div class="lead-footer"><span class="lead-time">12 mnt lalu</span><span class="lead-score score-c">Baru</span></div>
+            </div>
+            <div class="lead-card" onclick="showToast('🎯','Reza Firmansyah','Inquiry dari listing Rumah123','var(--blue)')">
+              <div class="lead-name">Reza Firmansyah</div>
+              <div class="lead-detail">Budget: Rp 1–2 M · Cari: Komersial</div>
+              <div class="lead-footer"><span class="lead-time">31 mnt lalu</span><span class="lead-score score-c">Baru</span></div>
+            </div>
+          </div>
+          <!-- Kualifikasi -->
+          <div class="pipe-col">
+            <div class="pipe-header">
+              <div class="pipe-title">🧠 Kualifikasi</div>
+              <div class="pipe-count" style="color:var(--amber)">47</div>
+            </div>
+            <div class="pipe-bar" style="background:linear-gradient(90deg,#f59e0b,#f97316)"></div>
+            <div class="lead-card" onclick="showToast('🧠','Sari Wulandari','Qualifier: HOT. Budget konfirmasi Rp 750jt. Timeline 2 bulan.','var(--red)')">
+              <div class="lead-name">Sari Wulandari</div>
+              <div class="lead-detail">Budget: Rp 750jt terkonfirmasi</div>
+              <div class="lead-footer"><span class="lead-time">D+1</span><span class="lead-score score-h">🔥 HOT</span></div>
+            </div>
+            <div class="lead-card" onclick="showToast('🧠','Bimo Kusuma','Qualifier: WARM. Masih compare beberapa lokasi.','var(--amber)')">
+              <div class="lead-name">Bimo Kusuma</div>
+              <div class="lead-detail">Budget: Rp 400–600jt · Compare lokasi</div>
+              <div class="lead-footer"><span class="lead-time">D+2</span><span class="lead-score score-w">🌡️ WARM</span></div>
+            </div>
+            <div class="lead-card" onclick="showToast('🧠','Lena Susanti','Qualifier: WARM. Siap KPR, butuh info cicilan.','var(--amber)')">
+              <div class="lead-name">Lena Susanti</div>
+              <div class="lead-detail">Butuh simulasi KPR · Timeline 3 bln</div>
+              <div class="lead-footer"><span class="lead-time">D+3</span><span class="lead-score score-w">🌡️ WARM</span></div>
+            </div>
+          </div>
+          <!-- Follow-up -->
+          <div class="pipe-col">
+            <div class="pipe-header">
+              <div class="pipe-title">🔄 Follow-up</div>
+              <div class="pipe-count" style="color:var(--purple)">53</div>
+            </div>
+            <div class="pipe-bar" style="background:linear-gradient(90deg,#a855f7,#ec4899)"></div>
+            <div class="lead-card" onclick="showToast('🔄','Hendra Wijaya','Follow-up ke-3 terkirim. Respons rate 80%.','var(--purple)')">
+              <div class="lead-name">Hendra Wijaya</div>
+              <div class="lead-detail">Follow-up ke-3 · Sudah respons ✓</div>
+              <div class="lead-footer"><span class="lead-time">D+7</span><span class="lead-score score-h">🔥 HOT</span></div>
+            </div>
+            <div class="lead-card" onclick="showToast('🔄','Maya Anggraini','Nurture Agent kirim market report hari ini.','var(--purple)')">
+              <div class="lead-name">Maya Anggraini</div>
+              <div class="lead-detail">Nurture: market report dikirim</div>
+              <div class="lead-footer"><span class="lead-time">D+14</span><span class="lead-score score-c">❄️ COLD</span></div>
+            </div>
+            <div class="lead-card" onclick="showToast('🔄','Fajar Nugroho','Follow-up ke-2. Belum respons — akan retry D+5.','var(--purple)')">
+              <div class="lead-name">Fajar Nugroho</div>
+              <div class="lead-detail">Follow-up ke-2 · Belum respons</div>
+              <div class="lead-footer"><span class="lead-time">D+5</span><span class="lead-score score-w">🌡️ WARM</span></div>
+            </div>
+          </div>
+          <!-- Closing -->
+          <div class="pipe-col">
+            <div class="pipe-header">
+              <div class="pipe-title">🏆 Closing</div>
+              <div class="pipe-count" style="color:var(--green)">18</div>
+            </div>
+            <div class="pipe-bar" style="background:linear-gradient(90deg,#22c55e,#16a34a)"></div>
+            <div class="lead-card" onclick="showToast('🏆','Ahmad Fauzi','DEAL! Unit B-12 Rp 850jt. Komisi Rp 25,5jt 🎉','var(--green)')">
+              <div class="lead-name">Ahmad Fauzi ⭐</div>
+              <div class="lead-detail">Unit B-12 · Rp 850.000.000</div>
+              <div class="lead-footer"><span class="lead-time">Hari ini</span><span class="lead-score" style="background:var(--green-s);color:var(--green)">✓ DEAL</span></div>
+            </div>
+            <div class="lead-card" onclick="showToast('🏆','Rina Cahyani','Viewing besok 14:00. Closer Agent persiapkan proposal.','var(--green)')">
+              <div class="lead-name">Rina Cahyani</div>
+              <div class="lead-detail">Viewing besok 14:00 · Proposal ready</div>
+              <div class="lead-footer"><span class="lead-time">Besok</span><span class="lead-score score-h">🔥 CLOSING</span></div>
+            </div>
+            <div class="lead-card" onclick="showToast('🏆','Tono Santoso','Negosiasi harga aktif. Closer Agent handle.','var(--green)')">
+              <div class="lead-name">Tono Santoso</div>
+              <div class="lead-detail">Negosiasi harga · Offer Rp 720jt</div>
+              <div class="lead-footer"><span class="lead-time">D+21</span><span class="lead-score score-h">🔥 NEGO</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ AGENTS ══ -->
+    <div class="page" id="page-agents">
+      <div class="page-inner">
+        <div class="page-hdr">
+          <div>
+            <div class="ph-title">Agen AI</div>
+            <div class="ph-sub">8 agen berjalan paralel 24/7 — klik untuk detail & kontrol</div>
+          </div>
+          <div class="badge" style="background:var(--green-s);color:var(--green);font-size:11px;padding:5px 14px;">● 8 Online</div>
+        </div>
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-title">🤖 Command Center</div>
+            <div style="font-size:11px;color:var(--muted)">Tap agen untuk aksi</div>
+          </div>
+          <div class="agent-grid-wrap" id="agent-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ CHAT ══ -->
+    <div class="page" id="page-chat">
+      <div class="chat-sidebar">
+        <div class="chat-sidebar-hdr">
+          <div class="chat-sidebar-title">Demo Leads</div>
+          <div class="lead-picker" id="lead-picker">
+            <div class="lead-pick-item sel" onclick="selLead(this,'Sari Wulandari','🔥 HOT — Budget Rp 750jt')">
+              <div class="lpi-ava" style="background:var(--amber-g)">SW</div>
+              <div><div class="lpi-name">Sari Wulandari</div><div class="lpi-status">🔥 HOT</div></div>
+            </div>
+            <div class="lead-pick-item" onclick="selLead(this,'Bimo Kusuma','🌡️ WARM — Compare lokasi')">
+              <div class="lpi-ava" style="background:linear-gradient(135deg,#3b82f6,#6366f1)">BK</div>
+              <div><div class="lpi-name">Bimo Kusuma</div><div class="lpi-status">🌡️ WARM</div></div>
+            </div>
+            <div class="lead-pick-item" onclick="selLead(this,'Maya Anggraini','❄️ COLD — Lagi nurture')">
+              <div class="lpi-ava" style="background:linear-gradient(135deg,#a855f7,#ec4899)">MA</div>
+              <div><div class="lpi-name">Maya Anggraini</div><div class="lpi-status">❄️ COLD</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="chat-sidebar-agent" style="margin-top:auto;">
+          <div class="csa-title">Agen Aktif di Chat</div>
+          <div class="csa-item"><span class="csa-lbl">Outreach Agent</span><span class="csa-val s-pill sp-on" style="margin-top:0"><div class="sdot"></div>Live</span></div>
+          <div class="csa-item"><span class="csa-lbl">Follow-up Agent</span><span class="csa-val s-pill sp-on" style="margin-top:0"><div class="sdot"></div>Live</span></div>
+          <div class="csa-item"><span class="csa-lbl">Closer Agent</span><span class="csa-val s-pill sp-busy" style="margin-top:0;color:var(--amber)"><div class="sdot"></div>Standby</span></div>
+          <div class="csa-item"><span class="csa-lbl">Respons AI</span><span class="csa-val">&lt;2 dtk</span></div>
+        </div>
+      </div>
+      <div class="chat-main">
+        <div class="chat-topbar">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="card-title">💬 <span id="chat-lead-name">Sari Wulandari</span></div>
+            <div class="ai-badge">✨ AI Agent</div>
+          </div>
+          <div class="badge" style="background:var(--green-s);color:var(--green)">● Online</div>
+        </div>
+        <div class="chat-msgs" id="chat-msgs"></div>
+        <div class="chat-bar">
+          <input class="chat-inp" id="chat-inp" type="text" placeholder="Ketik sebagai lead untuk demo AI response…">
+          <button class="send-btn" onclick="sendMsg()">Kirim →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ANALYTICS ══ -->
+    <div class="page" id="page-analytics">
+      <div class="page-inner">
+        <div class="page-hdr">
+          <div class="ph-title">Analytics</div>
+        </div>
+        <div class="analytics-grid">
+          <!-- Chart leads per hari -->
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-title">📈 Leads Masuk (7 hari)</div>
+            </div>
+            <div style="padding:16px 18px 18px;">
+              <div class="chart-wrap" id="chart-leads"></div>
+              <div style="display:flex;justify-content:space-between;margin-top:4px;padding:0 2px;">
+                <span style="font-size:9px;color:var(--muted)">Sen</span>
+                <span style="font-size:9px;color:var(--muted)">Sel</span>
+                <span style="font-size:9px;color:var(--muted)">Rab</span>
+                <span style="font-size:9px;color:var(--muted)">Kam</span>
+                <span style="font-size:9px;color:var(--muted)">Jum</span>
+                <span style="font-size:9px;color:var(--muted)">Sab</span>
+                <span style="font-size:9px;color:var(--muted);font-weight:700;color:var(--amber)">Hari ini</span>
+              </div>
+            </div>
+          </div>
+          <!-- Funnel -->
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-title">🔽 Conversion Funnel</div>
+            </div>
+            <div class="funnel-wrap">
+              <div class="funnel-row">
+                <div class="funnel-label" style="font-size:11px;color:var(--ink2)">Leads Masuk</div>
+                <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="background:linear-gradient(90deg,#3b82f6,#6366f1);width:0%" id="funnel-1">142</div></div>
+                <div class="funnel-val">142</div>
+              </div>
+              <div class="funnel-row">
+                <div class="funnel-label" style="font-size:11px;color:var(--ink2)">Qualified</div>
+                <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="background:linear-gradient(90deg,#f59e0b,#f97316);width:0%" id="funnel-2">89</div></div>
+                <div class="funnel-val">89</div>
+              </div>
+              <div class="funnel-row">
+                <div class="funnel-label" style="font-size:11px;color:var(--ink2)">Engaged</div>
+                <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="background:linear-gradient(90deg,#a855f7,#ec4899);width:0%" id="funnel-3">54</div></div>
+                <div class="funnel-val">54</div>
+              </div>
+              <div class="funnel-row">
+                <div class="funnel-label" style="font-size:11px;color:var(--ink2)">Viewing</div>
+                <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="background:linear-gradient(90deg,#f97316,#ef4444);width:0%" id="funnel-4">28</div></div>
+                <div class="funnel-val">28</div>
+              </div>
+              <div class="funnel-row">
+                <div class="funnel-label" style="font-size:11px;color:var(--ink2)">Deal ✓</div>
+                <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="background:linear-gradient(90deg,#22c55e,#16a34a);width:0%" id="funnel-5">18 (38%)</div></div>
+                <div class="funnel-val" style="color:var(--green)">18</div>
+              </div>
+            </div>
+          </div>
+          <!-- Sumber leads -->
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-title">🗂️ Sumber Leads</div>
+            </div>
+            <div class="source-list">
+              <div class="source-row"><span class="source-icon">📘</span><span class="source-name">Facebook Ads</span><div class="source-bar"><div class="source-fill" style="background:linear-gradient(90deg,#3b82f6,#1d4ed8);width:0%" id="src-fb"></div></div><span class="source-num" style="color:var(--blue)">52</span></div>
+              <div class="source-row"><span class="source-icon">📸</span><span class="source-name">Instagram</span><div class="source-bar"><div class="source-fill" style="background:linear-gradient(90deg,#ec4899,#a855f7);width:0%" id="src-ig"></div></div><span class="source-num" style="color:var(--purple)">38</span></div>
+              <div class="source-row"><span class="source-icon">🏠</span><span class="source-name">Rumah123/OLX</span><div class="source-bar"><div class="source-fill" style="background:linear-gradient(90deg,#f59e0b,#f97316);width:0%" id="src-prop"></div></div><span class="source-num" style="color:var(--amber)">29</span></div>
+              <div class="source-row"><span class="source-icon">💬</span><span class="source-name">WhatsApp Blast</span><div class="source-bar"><div class="source-fill" style="background:linear-gradient(90deg,#22c55e,#16a34a);width:0%" id="src-wa"></div></div><span class="source-num" style="color:var(--green)">15</span></div>
+              <div class="source-row"><span class="source-icon">📋</span><span class="source-name">Referral</span><div class="source-bar"><div class="source-fill" style="background:linear-gradient(90deg,#06b6d4,#0891b2);width:0%" id="src-ref"></div></div><span class="source-num" style="color:var(--cyan)">8</span></div>
+            </div>
+          </div>
+          <!-- Agen performance -->
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-title">🤖 Performa Agen</div>
+            </div>
+            <div style="padding:12px 14px;display:flex;flex-direction:column;gap:7px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;cursor:pointer;" onclick="showToast('🕵️','Scout Agent','Temukan 142 leads bulan ini dari 5 platform sekaligus','var(--amber)')">
+                <div style="display:flex;align-items:center;gap:8px;"><span>🕵️</span><span style="font-size:12px;font-weight:600;">Scout Agent</span></div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:700;color:var(--amber)">142 leads</div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;cursor:pointer;" onclick="showToast('🧠','Qualifier Agent','63% leads berhasil dikualifikasi dalam 30 detik','var(--amber)')">
+                <div style="display:flex;align-items:center;gap:8px;"><span>🧠</span><span style="font-size:12px;font-weight:600;">Qualifier Agent</span></div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:700;color:var(--amber)">63% rate</div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;cursor:pointer;" onclick="showToast('📱','Outreach Agent','Avg open rate WA 94% — jauh di atas email 22%','var(--amber)')">
+                <div style="display:flex;align-items:center;gap:8px;"><span>📱</span><span style="font-size:12px;font-weight:600;">Outreach Agent</span></div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:700;color:var(--green)">94% open</div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;cursor:pointer;" onclick="showToast('🎯','Closer Agent','18 deal bulan ini. Avg deal value Rp 680jt','var(--amber)')">
+                <div style="display:flex;align-items:center;gap:8px;"><span>🎯</span><span style="font-size:12px;font-weight:600;">Closer Agent</span></div>
+                <div style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:700;color:var(--green)">18 deals</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ARSITEKTUR ══ -->
+    <div class="page" id="page-arch">
+      <div class="arch-wrap">
+        <div class="arch-title">Arsitektur Sistem LeadHunter AI</div>
+        <div class="arch-sub">Multi-agent orchestration — setiap agen punya tugas spesifik, bekerja paralel & saling oper konteks</div>
+
+        <!-- Stack Rekomendasi -->
+        <div style="margin-bottom:20px;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">🔧 Stack Rekomendasi untuk Indonesia</div>
+          <div class="stack-grid">
+            <div class="stack-card">
+              <div class="stack-cat">Orchestration</div>
+              <div class="stack-item"><div class="stack-ico">🐍</div><div><div class="stack-name">LangGraph</div><div class="stack-why">Graph-based, cocok multi-agent</div></div></div>
+              <div class="stack-item"><div class="stack-ico">🤖</div><div><div class="stack-name">Claude API</div><div class="stack-why">LLM untuk tiap agen</div></div></div>
+            </div>
+            <div class="stack-card">
+              <div class="stack-cat">WA & Komunikasi</div>
+              <div class="stack-item"><div class="stack-ico">📱</div><div><div class="stack-name">Fonnte / WaBlas</div><div class="stack-why">WA API lokal, murah, stabil</div></div></div>
+              <div class="stack-item"><div class="stack-ico">📧</div><div><div class="stack-name">Resend</div><div class="stack-why">Email transaksional</div></div></div>
+            </div>
+            <div class="stack-card">
+              <div class="stack-cat">Database & Backend</div>
+              <div class="stack-item"><div class="stack-ico">🗄️</div><div><div class="stack-name">Supabase</div><div class="stack-why">PostgreSQL + realtime</div></div></div>
+              <div class="stack-item"><div class="stack-ico">⚡</div><div><div class="stack-name">FastAPI</div><div class="stack-why">Backend Python, cepat</div></div></div>
+            </div>
+            <div class="stack-card">
+              <div class="stack-cat">Deployment</div>
+              <div class="stack-item"><div class="stack-ico">🚀</div><div><div class="stack-name">Railway / Render</div><div class="stack-why">Deploy mudah, murah</div></div></div>
+              <div class="stack-item"><div class="stack-ico">⏰</div><div><div class="stack-name">Redis + Celery</div><div class="stack-why">Queue & scheduler</div></div></div>
+            </div>
+            <div class="stack-card">
+              <div class="stack-cat">CRM & Data</div>
+              <div class="stack-item"><div class="stack-ico">📊</div><div><div class="stack-name">Google Sheets</div><div class="stack-why">Export laporan simple</div></div></div>
+              <div class="stack-item"><div class="stack-ico">🔍</div><div><div class="stack-name">Pinecone</div><div class="stack-why">Vector DB untuk konteks lead</div></div></div>
+            </div>
+            <div class="stack-card">
+              <div class="stack-cat">Lead Sources</div>
+              <div class="stack-item"><div class="stack-ico">📘</div><div><div class="stack-name">Meta Leads API</div><div class="stack-why">Facebook & IG Ads</div></div></div>
+              <div class="stack-item"><div class="stack-ico">🏠</div><div><div class="stack-name">Webhook Scraper</div><div class="stack-why">Rumah123, OLX, dll</div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alur Agen -->
+        <div style="font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">🗺️ Alur Kerja Multi-Agent</div>
+
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;overflow-x:auto;">
+          <!-- Row 1: Sumber leads -->
+          <div style="margin-bottom:6px;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);">1 — Sumber Leads</div>
+          <div style="display:flex;gap:8px;margin-bottom:16px;">
+            <div style="flex:1;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;text-align:center;cursor:pointer;" onclick="showToast('📘','Facebook Ads','Meta Leads API otomatis pull leads baru tiap 5 menit','var(--blue)')"><div style="font-size:16px;margin-bottom:4px;">📘</div><div style="font-size:11px;font-weight:600;">Facebook Ads</div></div>
+            <div style="flex:1;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;text-align:center;cursor:pointer;" onclick="showToast('📸','Instagram','DM & lead form dari IG Business','var(--purple)')"><div style="font-size:16px;margin-bottom:4px;">📸</div><div style="font-size:11px;font-weight:600;">Instagram</div></div>
+            <div style="flex:1;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;text-align:center;cursor:pointer;" onclick="showToast('🏠','Properti Portal','Webhook dari Rumah123, OLX, Lamudi','var(--amber)')"><div style="font-size:16px;margin-bottom:4px;">🏠</div><div style="font-size:11px;font-weight:600;">Portal Properti</div></div>
+            <div style="flex:1;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;text-align:center;cursor:pointer;" onclick="showToast('💬','WhatsApp','Leads dari WA blast & referral','var(--green)')"><div style="font-size:16px;margin-bottom:4px;">💬</div><div style="font-size:11px;font-weight:600;">WhatsApp</div></div>
+            <div style="flex:1;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;text-align:center;cursor:pointer;" onclick="showToast('🌐','Landing Page','Form inquiry dari website/landing page kamu','var(--cyan)')"><div style="font-size:16px;margin-bottom:4px;">🌐</div><div style="font-size:11px;font-weight:600;">Landing Page</div></div>
+          </div>
+
+          <div style="display:flex;justify-content:center;font-size:20px;color:var(--amber);margin-bottom:16px;">↓</div>
+
+          <!-- Row 2: Core agents -->
+          <div style="margin-bottom:6px;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);">2 — Core Agents (berjalan paralel)</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;">
+            <div style="background:var(--bg2);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:12px;cursor:pointer;transition:all .2s;" onclick="showToast('🕵️','Scout Agent','Monitor semua channel 24/7, capture & deduplicate leads baru','var(--amber)')">
+              <div style="font-size:18px;margin-bottom:6px;">🕵️</div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Scout Agent</div>
+              <div style="font-size:10px;color:var(--muted);line-height:1.5;">Monitor channel, capture & deduplicate leads</div>
+              <div style="margin-top:7px;" class="s-pill sp-on"><div class="sdot"></div>Live</div>
+            </div>
+            <div style="background:var(--bg2);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:12px;cursor:pointer;transition:all .2s;" onclick="showToast('🧠','Qualifier Agent','Scoring otomatis: budget, timeline, keseriusan. Hasilnya: HOT/WARM/COLD','var(--amber)')">
+              <div style="font-size:18px;margin-bottom:6px;">🧠</div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Qualifier Agent</div>
+              <div style="font-size:10px;color:var(--muted);line-height:1.5;">Scoring leads: budget, timeline, intent</div>
+              <div style="margin-top:7px;" class="s-pill sp-on"><div class="sdot"></div>Live</div>
+            </div>
+            <div style="background:var(--bg2);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:12px;cursor:pointer;transition:all .2s;" onclick="showToast('📱','Outreach Agent','Kirim pesan pertama yang personal dalam <1 menit setelah lead masuk','var(--amber)')">
+              <div style="font-size:18px;margin-bottom:6px;">📱</div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Outreach Agent</div>
+              <div style="font-size:10px;color:var(--muted);line-height:1.5;">First contact personal via WA/email</div>
+              <div style="margin-top:7px;" class="s-pill sp-on"><div class="sdot"></div>Live</div>
+            </div>
+            <div style="background:var(--bg2);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:12px;cursor:pointer;transition:all .2s;" onclick="showToast('🔄','Follow-up Agent','Sequence D+1, D+3, D+7, D+14. Berhenti kalau lead respons.','var(--amber)')">
+              <div style="font-size:18px;margin-bottom:6px;">🔄</div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Follow-up Agent</div>
+              <div style="font-size:10px;color:var(--muted);line-height:1.5;">Sequence otomatis D+1/3/7/14</div>
+              <div style="margin-top:7px;" class="s-pill sp-on"><div class="sdot"></div>Live</div>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:center;font-size:20px;color:var(--amber);margin-bottom:16px;">↓</div>
+
+          <!-- Row 3: Specialized agents -->
+          <div style="margin-bottom:6px;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);">3 — Specialized Agents (triggered by qualifier score)</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;">
+            <div style="background:var(--bg2);border:1px solid rgba(34,197,94,.25);border-radius:8px;padding:12px;cursor:pointer;" onclick="showToast('🌱','Nurture Agent','Kirim konten edukatif: market report, tips beli properti, studi kasus ke COLD leads','var(--green)')">
+              <div style="font-size:18px;margin-bottom:6px;">🌱</div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Nurture Agent <span style="font-size:9px;color:var(--muted);font-weight:400">→ COLD leads</span></div>
+              <div style="font-size:10px;color:var(--muted);">Market report, edukasi, drip content</div>
+            </div>
+            <div style="background:var(--bg2);border:1px solid rgba(239,68,68,.25);border-radius:8px;padding:12px;cursor:pointer;" onclick="showToast('🎯','Closer Agent','Deteksi sinyal beli, siapkan proposal, push ke viewing & DP untuk HOT leads','var(--red)')">
+              <div style="font-size:18px;margin-bottom:6px;">🎯</div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Closer Agent <span style="font-size:9px;color:var(--muted);font-weight:400">→ HOT leads</span></div>
+              <div style="font-size:10px;color:var(--muted);">Proposal, push viewing, negosiasi</div>
+            </div>
+            <div style="background:var(--bg2);border:1px solid rgba(6,182,212,.25);border-radius:8px;padding:12px;cursor:pointer;" onclick="showToast('📅','Scheduler Agent','Atur jadwal viewing & meeting otomatis, sync ke Google Calendar','var(--cyan)')">
+              <div style="font-size:18px;margin-bottom:6px;">📅</div>
+              <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Scheduler Agent <span style="font-size:9px;color:var(--muted);font-weight:400">→ Semua</span></div>
+              <div style="font-size:10px;color:var(--muted);">Jadwal viewing, sync Google Calendar</div>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:center;font-size:20px;color:var(--amber);margin-bottom:16px;">↓</div>
+
+          <!-- Row 4: Analyst -->
+          <div style="margin-bottom:6px;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);">4 — Reporting</div>
+          <div style="background:var(--bg2);border:1px solid rgba(168,85,247,.25);border-radius:8px;padding:14px 18px;cursor:pointer;display:flex;align-items:center;gap:14px;" onclick="showToast('📊','Analyst Agent','Laporan harian: conversion rate, best source, ROI per agen — auto kirim ke WA owner','var(--purple)')">
+            <div style="font-size:22px;">📊</div>
+            <div>
+              <div style="font-size:13px;font-weight:700;margin-bottom:3px;">Analyst Agent</div>
+              <div style="font-size:11px;color:var(--muted);">Laporan harian otomatis → WA owner. Conversion rate, ROI, best performing lead source, agen performance.</div>
+            </div>
+            <div style="margin-left:auto;" class="s-pill sp-on"><div class="sdot"></div>Daily Report</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SETTINGS ══ -->
+    <div class="page" id="page-settings">
+      <div class="settings-layout">
+        <div>
+          <div class="ph-title" style="font-family:'Instrument Serif',serif;font-size:22px;margin-bottom:14px;">Pengaturan Agen</div>
+          <div class="card">
+            <div class="toggle-row" onclick="toggleAgent2(this,'t-scout')">
+              <div><div class="toggle-label">🕵️ Scout Agent</div><div class="toggle-sub">Monitor & capture leads dari semua sumber</div></div>
+              <div class="toggle on" id="t-scout"></div>
+            </div>
+            <div class="toggle-row" onclick="toggleAgent2(this,'t-qual')">
+              <div><div class="toggle-label">🧠 Qualifier Agent</div><div class="toggle-sub">Auto-scoring setiap lead masuk</div></div>
+              <div class="toggle on" id="t-qual"></div>
+            </div>
+            <div class="toggle-row" onclick="toggleAgent2(this,'t-out')">
+              <div><div class="toggle-label">📱 Outreach Agent</div><div class="toggle-sub">First contact via WA dalam &lt;1 menit</div></div>
+              <div class="toggle on" id="t-out"></div>
+            </div>
+            <div class="toggle-row" onclick="toggleAgent2(this,'t-fu')">
+              <div><div class="toggle-label">🔄 Follow-up Agent</div><div class="toggle-sub">Sequence otomatis D+1/3/7/14</div></div>
+              <div class="toggle on" id="t-fu"></div>
+            </div>
+            <div class="toggle-row" onclick="toggleAgent2(this,'t-nur')">
+              <div><div class="toggle-label">🌱 Nurture Agent</div><div class="toggle-sub">Drip content untuk cold leads</div></div>
+              <div class="toggle on" id="t-nur"></div>
+            </div>
+            <div class="toggle-row" onclick="toggleAgent2(this,'t-close')">
+              <div><div class="toggle-label">🎯 Closer Agent</div><div class="toggle-sub">Push closing untuk hot leads</div></div>
+              <div class="toggle on" id="t-close"></div>
+            </div>
+            <div class="toggle-row" onclick="toggleAgent2(this,'t-sched')">
+              <div><div class="toggle-label">📅 Scheduler Agent</div><div class="toggle-sub">Atur jadwal viewing otomatis</div></div>
+              <div class="toggle on" id="t-sched"></div>
+            </div>
+            <div class="toggle-row" onclick="toggleAgent2(this,'t-rep')">
+              <div><div class="toggle-label">📊 Analyst Agent</div><div class="toggle-sub">Laporan harian via WA setiap jam 07:00</div></div>
+              <div class="toggle on" id="t-rep"></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="ph-title" style="font-family:'Instrument Serif',serif;font-size:22px;margin-bottom:14px;">Integrasi Aktif</div>
+          <div class="card">
+            <div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;"><span style="font-size:18px;">📘</span><div><div style="font-size:13px;font-weight:600;">Facebook Ads</div><div style="font-size:10.5px;color:var(--muted)">Lead form auto-pull tiap 5 mnt</div></div><div style="margin-left:auto;font-size:11px;font-weight:700;color:var(--green)">● Aktif</div></div>
+              <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;"><span style="font-size:18px;">💬</span><div><div style="font-size:13px;font-weight:600;">WhatsApp (Fonnte)</div><div style="font-size:10.5px;color:var(--muted)">2 nomor WA bisnis aktif</div></div><div style="margin-left:auto;font-size:11px;font-weight:700;color:var(--green)">● Aktif</div></div>
+              <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;"><span style="font-size:18px;">📅</span><div><div style="font-size:13px;font-weight:600;">Google Calendar</div><div style="font-size:10.5px;color:var(--muted)">Auto-sync jadwal viewing</div></div><div style="margin-left:auto;font-size:11px;font-weight:700;color:var(--green)">● Aktif</div></div>
+              <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;"><span style="font-size:18px;">🏠</span><div><div style="font-size:13px;font-weight:600;">Rumah123</div><div style="font-size:10.5px;color:var(--muted)">Webhook inquiry listing</div></div><div style="margin-left:auto;font-size:11px;font-weight:700;color:var(--amber)">⚠ Konfigurasi</div></div>
+              <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;"><span style="font-size:18px;">📊</span><div><div style="font-size:13px;font-weight:600;">Google Sheets</div><div style="font-size:10.5px;color:var(--muted)">Export laporan otomatis</div></div><div style="margin-left:auto;font-size:11px;font-weight:700;color:var(--green)">● Aktif</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- ══ DEMO PANEL ══ -->
+<div class="dp-ov" id="dp-ov" onclick="if(event.target===this)closeDemoPanel()"></div>
+<div class="demo-panel" id="demo-panel" style="display:none;animation:panelIn .3s cubic-bezier(.4,0,.2,1);">
+  <style>@keyframes panelIn{from{transform:translateX(100%)}to{transform:translateX(0)}}</style>
+  <div class="dp-hdr">
+    <div class="dp-title">Demo Controls</div>
+    <div class="dp-x" onclick="closeDemoPanel()">✕</div>
+  </div>
+  <div class="dp-body">
+    <div class="dp-section">Trigger Event</div>
+    <button class="dp-btn db-amber" onclick="triggerNewLead();closeDemoPanel()">🎯 Lead Baru Masuk</button>
+    <button class="dp-btn db-green" onclick="triggerHotLead();closeDemoPanel()">🔥 Lead Jadi HOT</button>
+    <button class="dp-btn db-blue" onclick="triggerFollowup();closeDemoPanel()">🔄 Follow-up Terkirim</button>
+    <button class="dp-btn db-purple" onclick="triggerViewing();closeDemoPanel()">📅 Viewing Dijadwalkan</button>
+    <button class="dp-btn db-amber" onclick="triggerDeal();closeDemoPanel()">🏆 DEAL Closing!</button>
+    <div class="dp-section">Simulasi Chat</div>
+    <button class="dp-btn db-surface" onclick="triggerChatDemo('Kak masih ada unit yang available?');closeDemoPanel()">💬 Tanya Ketersediaan</button>
+    <button class="dp-btn db-surface" onclick="triggerChatDemo('Berapa cicilan KPR untuk harga 600 juta?');closeDemoPanel()">💬 Tanya Simulasi KPR</button>
+    <button class="dp-btn db-surface" onclick="triggerChatDemo('Boleh saya lihat lokasinya dulu?');closeDemoPanel()">💬 Minta Viewing</button>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-ov" id="roi-modal" onclick="if(event.target===this)closeModal('roi-modal')">
+  <div class="modal">
+    <div class="modal-ico">💰</div>
+    <div class="modal-title">ROI LeadHunter AI untuk Agen Properti</div>
+    <div class="modal-body">
+      Agen properti rata-rata <b>kehilangan 60% leads</b> karena lambat follow-up.<br><br>
+      Dengan 142 leads aktif dan conversion rate 38%:<br>
+      <b>54 deal × avg komisi Rp 15jt = Rp 810 juta/tahun.</b><br><br>
+      Tanpa AI: conversion rate 15–20% = Rp 320 juta.<br>
+      <b>Selisih: Rp 490 juta/tahun</b> hanya dari kecepatan & konsistensi follow-up.
+    </div>
+    <div class="modal-acts">
+      <button class="mb-p" onclick="closeModal('roi-modal');showToast('🚀','Tertarik?','Hubungi untuk onboarding & setup!','var(--amber)')">Minta Demo Langsung</button>
+      <button class="mb-s" onclick="closeModal('roi-modal')">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+/* ══ CLOCK ══ */
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString('id-ID');},1000);
+document.getElementById('clock').textContent=new Date().toLocaleTimeString('id-ID');
+
+/* ══ PAGE SWITCH ══ */
+const pageTitles={dashboard:'Overview',pipeline:'Pipeline Leads',agents:'Agen AI',chat:'Simulasi Chat',analytics:'Analytics',arch:'Arsitektur Sistem',settings:'Pengaturan'};
+function switchPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  const nb=document.getElementById('nav-'+name);
+  if(nb) nb.classList.add('active');
+  document.getElementById('page-title').textContent=pageTitles[name]||name;
+  if(name==='chat'){document.getElementById('chat-badge').style.display='none';}
+  if(name==='analytics'){setTimeout(animateAnalytics,300);}
+  if(name==='dashboard'){setTimeout(animateDashBars,300);}
+}
+
+/* ══ TOAST ══ */
+function showToast(ico,title,desc,color='var(--amber)'){
+  const w=document.getElementById('toast-wrap');
+  const t=document.createElement('div');
+  t.className='toast'; t.style.borderLeftColor=color;
+  t.innerHTML=`<div class="t-ico">${ico}</div><div><div class="t-title">${title}</div><div class="t-desc">${desc}</div></div>`;
+  w.appendChild(t);
+  setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),300);},3500);
+}
+
+/* ══ MODAL ══ */
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+/* ══ DEMO PANEL ══ */
+function openDemoPanel(){document.getElementById('demo-panel').style.display='flex';document.getElementById('dp-ov').classList.add('open');}
+function closeDemoPanel(){document.getElementById('demo-panel').style.display='none';document.getElementById('dp-ov').classList.remove('open');}
+
+/* ══ SPARKLINES ══ */
+function drawSpark(id,data,color){
+  const el=document.getElementById(id); if(!el)return;
+  const max=Math.max(...data);
+  el.innerHTML=data.map((v,i)=>`<div class="spark" style="height:${Math.round(v/max*18)+2}px;background:${i===data.length-1?color:'rgba(255,255,255,.1)'}"></div>`).join('');
+}
+drawSpark('sp-leads',[98,112,106,125,118,138,142],'#f59e0b');
+drawSpark('sp-conv',[28,31,29,33,35,36,38],'#22c55e');
+drawSpark('sp-resp',[85,72,68,63,58,52,47],'#3b82f6');
+drawSpark('sp-deal',[1.8,2.1,1.9,2.4,2.6,2.9,3.2],'#a855f7');
+
+/* ══ CHART ══ */
+function buildChart(){
+  const data=[18,24,21,28,26,32,142];
+  const max=Math.max(...data);
+  document.getElementById('chart-leads').innerHTML=data.map((v,i)=>`
+    <div class="chart-col-a">
+      <div class="chart-bar ${i===6?'today':''}" style="height:${Math.round(v/max*100)}%"></div>
+    </div>`).join('');
+}
+buildChart();
+
+/* ══ DASH BARS ══ */
+function animateDashBars(){
+  document.getElementById('bar-hot').style.width='20%'; // 28/142
+  document.getElementById('bar-warm').style.width='38%'; // 54/142
+  document.getElementById('bar-cold').style.width='42%'; // 60/142
+}
+setTimeout(animateDashBars,500);
+
+/* ══ ANALYTICS ══ */
+function animateAnalytics(){
+  const funnels=[['funnel-1','100%'],['funnel-2','63%'],['funnel-3','38%'],['funnel-4','20%'],['funnel-5','13%']];
+  funnels.forEach(([id,w],i)=>setTimeout(()=>{document.getElementById(id).style.width=w;},i*100));
+  [['src-fb','73%'],['src-ig','53%'],['src-prop','41%'],['src-wa','21%'],['src-ref','11%']].forEach(([id,w],i)=>setTimeout(()=>{document.getElementById(id).style.width=w;},i*80));
+}
+
+/* ══ AGENTS DATA ══ */
+const agentsData=[
+  {ico:'🕵️',name:'Scout Agent',role:'Lead Capture',count:142,unit:'leads',color:'rgba(245,158,11,.12)',border:'rgba(245,158,11,.3)',pct:92,status:'on',detail:'Aktif di 5 sumber'},
+  {ico:'🧠',name:'Qualifier Agent',role:'Lead Scoring',count:89,unit:'kualifikasi',color:'rgba(59,130,246,.12)',border:'rgba(59,130,246,.3)',pct:78,status:'on',detail:'63% qualified'},
+  {ico:'📱',name:'Outreach Agent',role:'First Contact',count:138,unit:'pesan kirim',color:'rgba(34,197,94,.12)',border:'rgba(34,197,94,.3)',pct:97,status:'on',detail:'Avg <1 menit'},
+  {ico:'🔄',name:'Follow-up Agent',role:'Nurturing',count:47,unit:'follow-up hari ini',color:'rgba(168,85,247,.12)',border:'rgba(168,85,247,.3)',pct:84,status:'on',detail:'D+1/3/7/14'},
+  {ico:'🌱',name:'Nurture Agent',role:'Cold Leads',count:28,unit:'konten terkirim',color:'rgba(6,182,212,.12)',border:'rgba(6,182,212,.3)',pct:60,status:'on',detail:'60 cold leads'},
+  {ico:'🎯',name:'Closer Agent',role:'HOT Closing',count:18,unit:'deal pipeline',color:'rgba(239,68,68,.12)',border:'rgba(239,68,68,.3)',pct:45,status:'busy',detail:'3 negosiasi aktif'},
+  {ico:'📅',name:'Scheduler Agent',role:'Jadwal',count:6,unit:'jadwal hari ini',color:'rgba(249,115,22,.12)',border:'rgba(249,115,22,.3)',pct:100,status:'on',detail:'Sync G-Calendar'},
+  {ico:'📊',name:'Analyst Agent',role:'Reporting',count:1,unit:'laporan/hari',color:'rgba(236,72,153,.12)',border:'rgba(236,72,153,.3)',pct:30,status:'idle',detail:'Run pukul 07:00'},
+];
+
+function renderAgents(){
+  document.getElementById('agent-grid').innerHTML=agentsData.map((a,i)=>`
+    <div class="agent-card" onclick="agentTap(${i})">
+      <div class="ac-head">
+        <div class="ac-icon" style="background:${a.color};border:1px solid ${a.border}">${a.ico}</div>
+        <div>
+          <div class="ac-name">${a.name}</div>
+          <div class="ac-role">${a.role}</div>
+        </div>
+        <div style="margin-left:auto;" class="s-pill ${a.status==='on'?'sp-on':a.status==='busy'?'sp-busy':'sp-idle'}"><div class="sdot"></div>${a.status==='on'?'Live':a.status==='busy'?'Sibuk':'Idle'}</div>
+      </div>
+      <div class="ac-stats">
+        <div class="ac-stat"><div class="ac-stat-val" id="anum-${i}">${a.count}</div><div class="ac-stat-lbl">${a.unit}</div></div>
+        <div class="ac-stat"><div class="ac-stat-val">${a.pct}%</div><div class="ac-stat-lbl">aktif</div></div>
+      </div>
+      <div class="ac-prog-wrap"><div class="ac-prog-bg"><div class="ac-prog-fill" style="width:${a.pct}%;background:${a.status==='on'?'var(--amber-g)':a.status==='busy'?'linear-gradient(135deg,#ef4444,#f97316)':'var(--border)'}"></div></div><div class="ac-prog-pct">${a.pct}%</div></div>
+      <div class="ac-action" onclick="event.stopPropagation();runAgent(${i})">⚡ Jalankan Sekarang</div>
+    </div>`).join('');
+}
+renderAgents();
+
+function agentTap(i){showToast(agentsData[i].ico,agentsData[i].name,agentsData[i].detail,'var(--amber)');}
+function runAgent(i){
+  const a=agentsData[i]; a.count++; renderAgents();
+  showToast(a.ico,`${a.name} dijalankan!`,`${a.count} ${a.unit} sekarang`,'var(--amber)');
+}
+
+/* ══ NOTIFICATIONS ══ */
+let notifs=[
+  {ico:'🔥',bg:'rgba(239,68,68,.15)',title:'Sari Wulandari — HOT Lead!',desc:'Qualifier: budget Rp 750jt terkonfirmasi, timeline 2 bulan',time:'3 mnt lalu',isNew:true},
+  {ico:'📅',bg:'rgba(34,197,94,.15)',title:'Viewing Dijadwalkan',desc:'Ahmad Fauzi — besok 10:00 WIB. G-Calendar sudah sync.',time:'15 mnt lalu',isNew:true},
+  {ico:'🔄',bg:'rgba(59,130,246,.15)',title:'Follow-up D+7 Terkirim',desc:'47 leads dapat follow-up otomatis pagi ini',time:'1 jam lalu',isNew:true},
+  {ico:'🎯',bg:'rgba(245,158,11,.15)',title:'Closer Agent: Negosiasi Aktif',desc:'Tono Santoso counter offer Rp 720jt. Closer Agent handle.',time:'2 jam lalu',isNew:true},
+  {ico:'📊',bg:'rgba(168,85,247,.15)',title:'Laporan Harian Terkirim',desc:'Conversion 38%, 18 deals, Rp 3.2M pipeline — via WA',time:'Tadi pagi',isNew:false},
+];
+
+function renderNotifs(){
+  const el=document.getElementById('notif-list'); if(!el)return;
+  el.innerHTML=notifs.map((n,i)=>`
+    <div class="notif-item ${n.isNew?'new':''}" onclick="dismissNotif(${i})" style="animation-delay:${i*.05}s">
+      <div class="ni-ico" style="background:${n.bg}">${n.ico}</div>
+      <div style="flex:1;min-width:0"><div class="ni-title">${n.title}</div><div class="ni-desc">${n.desc}</div><div class="ni-time">${n.time}</div></div>
+      <div class="ni-x">✕</div>
+    </div>`).join('');
+  const nc=notifs.filter(n=>n.isNew).length;
+  const nb=document.getElementById('notif-badge'); if(nb) nb.textContent=nc>0?`${nc} Baru`:'Terbaca';
+  document.getElementById('tb-dot').style.display=nc>0?'block':'none';
+}
+renderNotifs();
+
+function dismissNotif(i){notifs[i].isNew=false;notifs.splice(i,1);renderNotifs();}
+function addNotif(n){notifs.unshift(n);renderNotifs();}
+
+/* ══ CHAT ══ */
+let activeLead='Sari Wulandari';
+let leadStatus='HOT — Budget Rp 750jt';
+let chatHistory=[];
+
+const initMsgs=[
+  {from:'inc',name:'Sari Wulandari',text:'Halo kak, saya tertarik dengan unit di Bekasi yang diiklankan. Masih available?',time:'08:47'},
+  {from:'out',name:'Outreach Agent 🤖',text:'Halo Kak Sari! Selamat pagi 😊 Iya, unit di Bekasi masih available. Ada beberapa pilihan yang cocok tergantung budget dan kebutuhan Kakak. Boleh saya tanya, Kak cari untuk hunian atau investasi?',time:'08:47'},
+  {from:'inc',name:'Sari Wulandari',text:'Untuk hunian. Budget sekitar 700-800 jutaan',time:'08:49'},
+  {from:'out',name:'Follow-up Agent 🤖',text:'Mantap Kak! Budget 700–800jt di Bekasi itu sudah bisa dapat unit yang sangat bagus 👍 Ada 3 unit yang cocok banget untuk Kakak. Apakah Kak Sari sudah ada gambaran lokasi yang diinginkan? Dekat stasiun, tol, atau pusat perbelanjaan?',time:'08:49'},
+];
+
+function initChat(){
+  const el=document.getElementById('chat-msgs'); el.innerHTML='';
+  chatHistory=[];
+  initMsgs.forEach(m=>appendMsg(m.from,m.name,m.text,m.time,false));
+  chatHistory=[
+    {role:'user',content:'Halo kak, saya tertarik dengan unit di Bekasi yang diiklankan. Masih available?'},
+    {role:'assistant',content:'Halo Kak Sari! Selamat pagi 😊 Iya, unit di Bekasi masih available. Ada beberapa pilihan yang cocok tergantung budget dan kebutuhan Kakak. Boleh saya tanya, Kak cari untuk hunian atau investasi?'},
+    {role:'user',content:'Untuk hunian. Budget sekitar 700-800 jutaan'},
+    {role:'assistant',content:'Mantap Kak! Budget 700–800jt di Bekasi itu sudah bisa dapat unit yang sangat bagus 👍 Ada 3 unit yang cocok banget untuk Kakak. Apakah Kak Sari sudah ada gambaran lokasi yang diinginkan? Dekat stasiun, tol, atau pusat perbelanjaan?'},
+  ];
+}
+initChat();
+
+function selLead(el,name,status){
+  document.querySelectorAll('.lead-pick-item').forEach(e=>e.classList.remove('sel'));
+  el.classList.add('sel');
+  activeLead=name; leadStatus=status;
+  document.getElementById('chat-lead-name').textContent=name;
+  initChat();
+  showToast('💬',`Chat: ${name}`,status,'var(--amber)');
+}
+
+const nowT=()=>new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+
+function appendMsg(from,name,text,time,animate=true){
+  const el=document.getElementById('chat-msgs');
+  const d=document.createElement('div');
+  d.className=`msg ${from==='out'?'out':'inc'}`;
+  if(!animate) d.style.animation='none';
+  d.innerHTML=`
+    <div class="msg-ava" style="background:${from==='out'?'rgba(245,158,11,.2)':'rgba(255,255,255,.05)'}">${from==='out'?'🤖':'👤'}</div>
+    <div class="msg-body">
+      <div class="msg-who">${name}${from==='inc'?' · '+activeLead:''}</div>
+      <div class="msg-bub">${text}</div>
+      <div class="msg-t">${time}${from==='out'?' ✓✓':''}</div>
+    </div>`;
+  el.appendChild(d); el.scrollTop=el.scrollHeight;
+}
+
+function showTyping(){
+  const el=document.getElementById('chat-msgs');
+  const d=document.createElement('div');
+  d.id='typing-ind'; d.className='msg inc';
+  d.innerHTML=`<div class="msg-ava" style="background:rgba(245,158,11,.2)">🤖</div><div class="msg-body"><div class="msg-who">LeadHunter Agent <span class="ai-badge">✨ AI</span></div><div class="typing-bub"><div class="tdots"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div></div></div></div>`;
+  el.appendChild(d); el.scrollTop=el.scrollHeight;
+}
+function removeTyping(){const e=document.getElementById('typing-ind');if(e)e.remove();}
+
+async function sendMsg(){
+  const inp=document.getElementById('chat-inp');
+  const text=inp.value.trim(); if(!text)return;
+  inp.value='';
+  appendMsg('inc',activeLead,text,nowT());
+  chatHistory.push({role:'user',content:text});
+  showTyping();
+  agentsData[0].count++; renderAgents();
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:300,
+        system:`Kamu adalah AI sales agent untuk agen properti Indonesia bernama "LeadHunter AI". Kamu sedang chat dengan lead bernama ${activeLead} (status: ${leadStatus}). 
+
+Tugasmu: qualify lebih lanjut, bangun rapport, dan dorong ke viewing/meeting. Gaya bicara: ramah, profesional, bahasa Indonesia santai. Emoji secukupnya. Jawaban singkat tapi impactful. Selalu akhiri dengan pertanyaan untuk keep engagement. Jangan sebut kamu AI.`,
+        messages:chatHistory,
+      })
+    });
+    const data=await res.json();
+    removeTyping();
+    const reply=data.content?.[0]?.text||'Maaf ada gangguan sebentar Kak. Bisa diulangi? 🙏';
+    appendMsg('out','LeadHunter Agent 🤖',reply,nowT());
+    chatHistory.push({role:'assistant',content:reply});
+    showToast('⚡','AI Merespons',`Ke ${activeLead} dalam <2 detik`,'var(--amber)');
+  }catch{
+    removeTyping();
+    const fb='Terima kasih Kak! Saya akan tindak lanjuti segera. Ada info lain yang bisa saya bantu? 😊';
+    appendMsg('out','LeadHunter Agent 🤖',fb,nowT());
+    chatHistory.push({role:'assistant',content:fb});
+  }
+}
+document.getElementById('chat-inp').addEventListener('keydown',e=>{if(e.key==='Enter')sendMsg();});
+
+/* ══ TOGGLE SETTINGS ══ */
+function toggleAgent2(row,id){
+  const t=document.getElementById(id);
+  const on=t.classList.toggle('on');
+  const lbl=row.querySelector('.toggle-label').textContent;
+  showToast(on?'✅':'⏸',lbl,on?'Agen diaktifkan':'Agen dijeda',on?'var(--green)':'var(--amber)');
+}
+
+/* ══ DEMO TRIGGERS ══ */
+function triggerNewLead(){
+  const names=['Wahyu Hidayat','Citra Dewi','Arman Fauzi','Lia Pertiwi','Doni Kurniawan'];
+  const n=names[Math.floor(Math.random()*names.length)];
+  const sources=['Facebook Ads','Instagram','Rumah123','WhatsApp'];
+  const s=sources[Math.floor(Math.random()*sources.length)];
+  agentsData[0].count++; agentsData[1].count++;
+  document.getElementById('stat-leads').textContent=parseInt(document.getElementById('stat-leads').textContent)+1;
+  renderAgents();
+  addNotif({ico:'🎯',bg:'rgba(59,130,246,.15)',title:`Lead Baru: ${n}`,desc:`Scout Agent capture dari ${s}. Qualifier sedang proses...`,time:'Baru saja',isNew:true});
+  showToast('🎯',`Lead Baru: ${n}`,`Dari ${s} — Qualifier sedang scoring`,'var(--amber)');
+}
+
+function triggerHotLead(){
+  const names=['Eko Susanto','Nita Rahayu','Dimas Prabowo'];
+  const budgets=['Rp 650jt','Rp 850jt','Rp 1.2M'];
+  const i=Math.floor(Math.random()*names.length);
+  addNotif({ico:'🔥',bg:'rgba(239,68,68,.15)',title:`${names[i]} — HOT Lead!`,desc:`Qualifier: ${budgets[i]} terkonfirmasi. Closer Agent diaktifkan.`,time:'Baru saja',isNew:true});
+  showToast('🔥',`HOT Lead: ${names[i]}`,`${budgets[i]} — Closer Agent standby`,'var(--red)');
+}
+
+function triggerFollowup(){
+  const count=Math.floor(Math.random()*20)+10;
+  agentsData[3].count+=count; renderAgents();
+  addNotif({ico:'🔄',bg:'rgba(168,85,247,.15)',title:`${count} Follow-up Terkirim`,desc:'Sequence D+1/D+3 dikirim otomatis via WhatsApp',time:'Baru saja',isNew:true});
+  showToast('🔄',`${count} Follow-up Dikirim`,'Semua via WhatsApp — open rate 94%','var(--purple)');
+}
+
+function triggerViewing(){
+  const names=['Hendra Wijaya','Sari Wulandari','Rina Cahyani'];
+  const n=names[Math.floor(Math.random()*names.length)];
+  agentsData[6].count++; renderAgents();
+  addNotif({ico:'📅',bg:'rgba(34,197,94,.15)',title:`Viewing: ${n}`,desc:'Scheduler Agent set jadwal besok 10:00 — G-Calendar sudah sync',time:'Baru saja',isNew:true});
+  showToast('📅',`Viewing Dijadwalkan`,`${n} — besok 10:00 WIB`,'var(--green)');
+}
+
+function triggerDeal(){
+  const names=['Ahmad Fauzi','Tono Santoso','Mega Pratiwi'];
+  const vals=['Rp 850jt','Rp 720jt','Rp 1.1M'];
+  const komisi=['Rp 25,5jt','Rp 21,6jt','Rp 33jt'];
+  const i=Math.floor(Math.random()*names.length);
+  agentsData[5].count++; renderAgents();
+  addNotif({ico:'🏆',bg:'rgba(34,197,94,.15)',title:`DEAL! ${names[i]} ✓`,desc:`${vals[i]} — Komisi kamu ${komisi[i]} 🎉`,time:'Baru saja',isNew:true});
+  showToast('🏆',`DEAL CLOSING! 🎉`,`${names[i]} — ${vals[i]} — Komisi ${komisi[i]}`,'var(--green)');
+}
+
+function triggerChatDemo(msg){
+  switchPage('chat');
+  setTimeout(()=>{document.getElementById('chat-inp').value=msg; sendMsg();},400);
+}
+
+/* ══ AUTO TICK ══ */
+setInterval(()=>{
+  if(Math.random()<.25){
+    agentsData[0].count++;
+    const el=document.getElementById('stat-leads');
+    if(el) el.textContent=parseInt(el.textContent)+1;
+    renderAgents();
+  }
+  if(Math.random()>.85){
+    const el=document.getElementById('hours-saved');
+    if(el){const c=parseFloat(el.textContent);el.textContent=(c+.1).toFixed(1)+' jam';}
+  }
+},6000);
+</script>
+</body>
+</html>
